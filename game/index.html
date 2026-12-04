@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHIFT — the one-letter chain game</title>
+<style>
+  :root {
+    --ink: #173f35;
+    --paper: #fff7e6;
+    --amber: #ffb703;
+    --teal: #0f2e35;
+    --teal-2: #16424c;
+    --green: #37b24d;
+    --red: #e63946;
+    --cream-dim: #d8cfba;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(1200px 700px at 50% -10%, var(--teal-2), var(--teal));
+    color: var(--paper);
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    display: flex; justify-content: center;
+  }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #app { width: min(920px, 96vw); padding: 26px 10px 34px; }
+  .screen { display: none; flex-direction: column; align-items: center; text-align: center; }
+  .screen.active { display: flex; }
+
+  /* Title screen */
+  .logo { font-size: 104px; font-weight: 900; letter-spacing: 6px; line-height: 1; color: var(--paper); text-shadow: 0 6px 0 rgba(0,0,0,.35); }
+  .logo-dot { color: var(--amber); }
+  .tagline { font-size: 24px; color: var(--amber); margin: 10px 0 22px; font-weight: 700; letter-spacing: 1px; }
+  .card {
+    background: rgba(255, 247, 230, 0.07);
+    border: 2px solid rgba(255, 247, 230, 0.25);
+    border-radius: 18px; padding: 16px 26px 12px; max-width: 640px;
+  }
+  .card h2 { margin: 0 0 8px; font-size: 21px; letter-spacing: 2px; color: var(--paper); }
+  .card ol { margin: 0; padding-left: 22px; text-align: left; font-size: 18px; line-height: 1.5; color: var(--paper); }
+  .howto-example { font-size: 19px; font-weight: 900; letter-spacing: 2px; color: var(--amber); margin: 10px 0 4px; }
+  .twist-line { font-size: 20px; font-weight: 900; color: var(--amber); margin: 12px 0 2px; letter-spacing: .5px; }
+  .twist-line small { display: block; font-size: 15px; font-weight: 700; color: var(--paper); letter-spacing: 1px; margin-top: 4px; }
+  #daily-label { margin: 24px 0 10px; font-size: 16px; letter-spacing: 3px; color: var(--cream-dim); font-weight: 700; }
+  .title-buttons { display: flex; gap: 14px; margin-top: 24px; flex-wrap: wrap; justify-content: center; }
+  .big-btn {
+    font: inherit; font-size: 22px; font-weight: 900; letter-spacing: 1px;
+    background: var(--amber); color: var(--ink); border: none; border-radius: 999px;
+    padding: 14px 34px; cursor: pointer; box-shadow: 0 5px 0 #b97e02;
+  }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #b97e02; }
+  .ghost-btn {
+    font: inherit; font-size: 18px; font-weight: 700;
+    background: transparent; color: var(--paper); border: 2px solid rgba(255,247,230,.5);
+    border-radius: 999px; padding: 12px 26px; cursor: pointer;
+  }
+  .records { margin-top: 20px; font-size: 18px; color: var(--cream-dim); }
+  #streak-label.hot { color: var(--amber); font-weight: 900; }
+  .mute-btn {
+    font-size: 20px; background: rgba(255,247,230,.1); border: none; border-radius: 50%;
+    width: 42px; height: 42px; cursor: pointer; color: var(--paper);
+  }
+
+  /* Tiles */
+  .tiles { display: flex; gap: 12px; justify-content: center; }
+  .tile {
+    width: 96px; height: 96px; border-radius: 16px; border: none;
+    background: var(--paper); color: var(--ink);
+    font: inherit; font-size: 52px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 0 #c9bc9c; cursor: pointer; user-select: none;
+  }
+  .tile.static { cursor: default; }
+  .tile.selected { outline: 4px solid var(--amber); transform: translateY(-7px); }
+  .tile.changed { background: var(--amber); box-shadow: 0 6px 0 #b97e02; }
+  .tiles.small .tile { width: 44px; height: 44px; font-size: 24px; border-radius: 9px; box-shadow: 0 3px 0 #c9bc9c; }
+  .tile.flip { animation: flip 0.45s ease both; }
+  @keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(88deg); background: var(--green); color: #fff; } 100% { transform: rotateX(0); background: var(--green); color: #fff; } }
+  .shake { animation: shake 0.4s ease; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-11px); } 40% { transform: translateX(10px); } 60% { transform: translateX(-7px); } 80% { transform: translateX(5px); } }
+
+  /* Play screen */
+  .topbar { width: 100%; display: flex; align-items: center; gap: 18px; justify-content: center; }
+  .stat { display: flex; flex-direction: column; line-height: 1.05; }
+  .stat label { font-size: 12px; letter-spacing: 2px; color: var(--cream-dim); font-weight: 700; }
+  .stat span { font-size: 30px; font-weight: 900; }
+  .stat.streak-stat span { color: var(--amber); }
+  .strikes { font-size: 24px; letter-spacing: 3px; color: var(--red); }
+  .heart.lost { opacity: 0.22; }
+  .hint-btn, .quit-btn {
+    font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+    background: rgba(255,247,230,.12); color: var(--paper);
+    border: 2px solid rgba(255,247,230,.3); border-radius: 999px; padding: 8px 16px;
+  }
+  .hint-btn:disabled { opacity: 0.4; cursor: default; }
+  .timebar {
+    position: relative; width: 100%; height: 34px; margin: 16px 0 6px;
+    background: rgba(255,247,230,.12); border-radius: 999px; overflow: visible;
+  }
+  #timebar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2ec4b6, var(--green)); transition: width 0.2s linear; }
+  #timebar-fill.low { background: var(--red); }
+  #time-text {
+    position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+    font-size: 19px; font-weight: 900; color: var(--paper); text-shadow: 0 1px 3px rgba(0,0,0,.5);
+  }
+  #time-text.low { color: #ffd9dc; }
+  #bonus-pop {
+    position: absolute; left: 18px; top: -6px; font-size: 24px; font-weight: 900;
+    color: var(--green); opacity: 0; pointer-events: none;
+  }
+  #bonus-pop.pop { animation: pop 0.95s ease-out both; }
+  @keyframes pop { 0% { opacity: 0; transform: translateY(8px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-24px); } }
+  #speed-banner {
+    font-size: 21px; font-weight: 900; letter-spacing: 2px; color: var(--amber);
+    height: 28px; opacity: 0;
+  }
+  #speed-banner.show { animation: banner 1.6s ease both; }
+  @keyframes banner { 0% { opacity: 0; transform: scale(0.8); } 20% { opacity: 1; transform: scale(1.08); } 35% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+  #screen-play .tiles { margin-top: 4px; }
+  .message { min-height: 30px; font-size: 21px; font-weight: 700; margin: 14px 0 2px; }
+  .message.good { color: #7fe08c; }
+  .message.bad { color: #ff9aa4; }
+  .message.info { color: var(--paper); }
+  .possible { margin: 2px 0 10px; font-size: 16px; color: var(--cream-dim); letter-spacing: 1px; }
+  .trail {
+    display: flex; align-items: center; gap: 6px; max-width: 100%;
+    overflow-x: auto; padding: 6px 2px; scrollbar-width: thin; min-height: 40px;
+  }
+  .chip {
+    background: rgba(255,247,230,.14); border: 1.5px solid rgba(255,247,230,.35);
+    color: var(--paper); border-radius: 999px; padding: 4px 13px;
+    font-size: 16px; font-weight: 900; letter-spacing: 1.5px; white-space: nowrap;
+  }
+  .chip.current { background: var(--amber); color: var(--ink); border-color: var(--amber); }
+  .trail-arrow { color: var(--cream-dim); font-size: 14px; }
+  .trail.big { flex-wrap: wrap; justify-content: center; overflow: visible; max-width: 760px; }
+  .keyboard { margin-top: 12px; display: flex; flex-direction: column; gap: 7px; align-items: center; }
+  .kb-row { display: flex; gap: 6px; }
+  .kb-key {
+    font: inherit; font-size: 19px; font-weight: 900; color: var(--ink);
+    background: var(--cream-dim); border: none; border-radius: 9px;
+    width: 46px; height: 52px; cursor: pointer; box-shadow: 0 3px 0 #8f8570;
+  }
+  .kb-key:active { transform: translateY(2px); box-shadow: 0 1px 0 #8f8570; }
+  .kb-wide { width: auto; padding: 0 14px; font-size: 15px; }
+  .kb-enter { background: var(--amber); box-shadow: 0 3px 0 #b97e02; }
+  .keys-help { font-size: 14px; color: var(--cream-dim); margin-top: 10px; }
+
+  /* Results screen */
+  #over-title { font-size: 58px; font-weight: 900; margin: 16px 0 2px; }
+  #over-reason { font-size: 21px; color: var(--cream-dim); margin: 4px 0; }
+  .over-stats { font-size: 40px; font-weight: 900; color: var(--amber); margin: 12px 0 6px; }
+  #over-daily { font-size: 22px; font-weight: 900; color: var(--amber); margin: 4px 0 10px; }
+  #over-best { font-size: 20px; font-weight: 700; }
+  #share-text {
+    width: min(620px, 92vw); margin-top: 12px; padding: 12px 14px;
+    font: inherit; font-size: 15px; line-height: 1.45;
+    background: rgba(255,247,230,.08); color: var(--paper);
+    border: 2px dashed rgba(255,247,230,.4); border-radius: 12px; resize: none;
+  }
+</style>
+</head>
+<body>
+<p id="status" role="status" aria-live="polite"></p>
+<main id="app">
+
+  <section id="screen-title" class="screen">
+    <div class="logo">SHIFT<span class="logo-dot">!</span></div>
+    <p class="tagline">One letter. New word. Keep the chain alive.</p>
+    <div class="card">
+      <h2>HOW TO PLAY</h2>
+      <ol>
+        <li>Change <b>ONE letter</b> of the word to make a new word.</li>
+        <li>Every word buys time back — but long chains buy less.</li>
+        <li>Three strikes, or an empty clock, ends the chain.</li>
+      </ol>
+      <p class="howto-example">COLD → CORD → CARD → CARE → …</p>
+      <p class="twist-line">★ THE TWIST: one chain, one clock, one puzzle a day — and a streak on the line.
+        <small>Everyone plays the SAME starting word today. Your streak only grows on the daily chain.</small>
+      </p>
+    </div>
+    <p id="daily-label">DAILY CHAIN</p>
+    <div id="daily-word"></div>
+    <div class="title-buttons">
+      <button id="btn-daily" class="big-btn" type="button">▶ Play today's chain</button>
+      <button id="btn-free" class="ghost-btn" type="button">Free play</button>
+      <button id="btn-mute-title" class="mute-btn" type="button" aria-label="Mute or unmute sounds">🔊</button>
+    </div>
+    <p class="records"><span id="streak-label"></span> · <span id="best-label"></span></p>
+  </section>
+
+  <section id="screen-play" class="screen">
+    <div class="topbar">
+      <div class="stat"><label>SCORE</label><span id="score-text">0</span></div>
+      <div class="stat"><label>CHAIN</label><span id="chain-text">0</span></div>
+      <div class="stat"><label id="daily-label-play">DAILY</label><span id="daily-text">#–</span></div>
+      <div class="stat streak-stat" id="streak-stat"><label>STREAK</label><span id="streak-text">🔥 0</span></div>
+      <div id="strikes" class="strikes" aria-label="Strikes"></div>
+      <button id="btn-hint" class="hint-btn" type="button">💡 Hint (3)</button>
+      <button id="btn-mute-play" class="mute-btn" type="button" aria-label="Mute or unmute sounds">🔊</button>
+      <button id="btn-quit" class="quit-btn" type="button">✕ Quit</button>
+    </div>
+    <div class="timebar">
+      <div id="timebar-fill"></div>
+      <span id="bonus-pop"></span>
+      <span id="time-text">75s</span>
+    </div>
+    <div id="speed-banner">⚡ SPEED UP!</div>
+    <div id="tiles" class="tiles"></div>
+    <p id="message" class="message info"></p>
+    <p id="possible-text" class="possible"></p>
+    <div id="trail" class="trail"></div>
+    <div id="keyboard" class="keyboard"></div>
+    <p class="keys-help">Click a tile, type a letter, press Enter · ⌫ undoes the change · ←/→ aim</p>
+  </section>
+
+  <section id="screen-over" class="screen">
+    <h1 id="over-title">Chain over</h1>
+    <p id="over-reason"></p>
+    <p id="over-stats" class="over-stats"></p>
+    <p id="over-daily"></p>
+    <div id="over-chain" class="trail big"></div>
+    <p id="over-best"></p>
+    <textarea id="share-text" rows="3" readonly aria-label="Your result, ready to share"></textarea>
+    <div class="title-buttons">
+      <button id="btn-copy" class="ghost-btn" type="button">Copy result</button>
+      <button id="btn-again" class="big-btn" type="button">↻ Chain again</button>
+      <button id="btn-home" class="ghost-btn" type="button">Home</button>
+    </div>
+  </section>
+
+</main>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
